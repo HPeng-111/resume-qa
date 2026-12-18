@@ -29,11 +29,11 @@
   </div>
 </div>
 <script>
-// 后端接口地址（阿里云 FC）。
-// 页面托管在 GitHub Pages，接口在 FC，两者不同域，所以后端开了 CORS。
-//这是改之前：const API = 'https://resume-qa-olkzzcnmjv.cn-hangzhou.fcapp.run';//aliyunFC
-const API = 'https://1556946190-davfu495gb.ap-guangzhou.tencentscf.com';//tencentYun
-  
+// 后端接口地址（腾讯云 SCF）。
+// 页面托管在 GitHub Pages，接口在腾讯云，两者不同域，所以后端开了 CORS。
+// 为什么从阿里云换成腾讯云：阿里云 FC 默认域名 *.fcapp.run 在手机移动网络下不可达。
+const API = 'https://1556946190-davfu495gb.ap-guangzhou.tencentscf.com';
+
 const log = document.getElementById('log');
 const q = document.getElementById('q');
 const btn = document.getElementById('send');
@@ -43,7 +43,7 @@ function add(who, text) {
   log.scrollTop = log.scrollHeight;
 }
 
-async function send() {
+/*async function send() {
   const text = q.value.trim();
   if (!text) return;
   q.value = '';
@@ -63,6 +63,38 @@ async function send() {
     btn.disabled = false;
     q.focus();
   }
+}*/
+
+async function send() {
+  const text = q.value.trim();
+  if (!text) return;
+  q.value = '';
+  add('访客', text);
+  btn.disabled = true;
+
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    try {
+      const r = await fetch(API + '/chat', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({message: text}),
+      });
+      const txt = await r.text();
+      const data = JSON.parse(txt);          // 非 JSON 会抛异常 → 进 catch
+      add('助手', data.answer || ('出错：' + txt));
+      break;
+    } catch (e) {
+      if (attempt < 2) {
+        add('助手', '服务正在启动，重试中…');
+        await new Promise(r => setTimeout(r, 1500));
+      } else {
+        add('助手', '网络出错：' + e.message);
+      }
+    }
+  }
+
+  btn.disabled = false;
+  q.focus();
 }
 
 btn.onclick = send;
